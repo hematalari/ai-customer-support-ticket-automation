@@ -1,0 +1,1126 @@
+{
+  "name": "Ticket Follow-up & SLA Monitoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -336,
+        -32
+      ],
+      "id": "cc07a200-6a99-4340-94fa-c8acd92d901b",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_status",
+              "keyValue": "OPEN"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -112,
+        -32
+      ],
+      "id": "ee480190-ee38-4525-9e69-6a5470535470",
+      "name": "Get Open Tickets"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\n\nreturn $input.all().map(item => {\n  const ticket = item.json;\n\n  const createdAt = new Date(ticket.created_at);\n\n  const ageInMinutes = Math.floor(\n    (now.getTime() - createdAt.getTime()) / 60000\n  );\n\n  return {\n    json: {\n      ...ticket,\n      ticket_age_minutes: ageInMinutes,\n      ticket_age_hours: Math.round(ageInMinutes / 60 * 100) / 100,\n      checked_at: now.toISOString()\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        -32
+      ],
+      "id": "efea08dd-5593-49e6-8c30-8785702d0d25",
+      "name": "Calculate Ticket Age"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "438ba1db-fd16-452e-95d1-260f18ebf5ea",
+              "leftValue": "={{\n  $json.ticket_age_minutes > (\n    $json.priority === 'CRITICAL' ? 60 :\n    $json.priority === 'HIGH' ? 240 :\n    $json.priority === 'MEDIUM' ? 1440 :\n    $json.priority === 'LOW' ? 4320 : 1440\n  )\n  &&\n  (\n    !$json.last_reminder_at ||\n    (Date.now() - new Date($json.last_reminder_at).getTime()) >= 4 * 60 * 60 * 1000\n  )\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "a8f73d7c-0da8-4d0d-8801-84d438e6c478",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "CRITICAL",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "b0ab2e16-ae65-4285-8322-702af9f33804",
+              "leftValue": "={{ $json.escalation_status}}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        336,
+        -32
+      ],
+      "id": "c92ee7fa-6da6-4db3-a550-c92c2cfc34b5",
+      "name": "Check SLA Breach"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "TECHNICAL_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "50ce947a-42b8-47c9-8d14-946972ede05f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "TECHNICAL_SUPPORT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4f5ea789-3105-45a5-a9b7-5cca9c006db3",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "BILLING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BILLING"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2305030e-a657-48d9-91fb-36a499c4d7ec",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "ACCOUNT_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ACCOUNT_SUPPORT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9751c62a-931e-436c-8ea1-fa5c1960a738",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "REFUNDS",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REFUNDS"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ea3805cb-efbf-4fb2-90a2-806ec13f0831",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "GENERAL_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "GENERAL_SUPPORT"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        560,
+        -80
+      ],
+      "id": "89f58b72-062d-4724-9cb3-873bb08910fe",
+      "name": "Route SLA Alerts by Department"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQE2VM694",
+          "mode": "list",
+          "cachedResultName": "technical-support"
+        },
+        "text": "=🚨 SLA BREACH ALERT\n\nTicket ID: {{ $json.ticket_id }}\nCustomer: {{ $json.customer_name }}\nPriority: {{ $json.priority }}\nDepartment: {{ $json.department }}\nTicket Age: {{ $json.ticket_age_hours }} hours\n\nSubject: {{ $json.subject }}\n\nThis ticket has exceeded its response SLA.\nPlease review and take action immediately.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        -416
+      ],
+      "id": "fb0c6dd9-8d7e-4e37-b741-bfa702bc2ba0",
+      "name": "Send SLA Breach Alert Technical  support",
+      "webhookId": "b87653a5-cd1d-4e88-ae25-df8d27422a85",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQFRW3CRY",
+          "mode": "list",
+          "cachedResultName": "account-support"
+        },
+        "text": "=🚨 SLA BREACH ALERT\n\nTicket ID: {{ $json.ticket_id }}\nCustomer: {{ $json.customer_name }}\nPriority: {{ $json.priority }}\nDepartment: {{ $json.department }}\nTicket Age: {{ $json.ticket_age_hours }} hours\n\nSubject: {{ $json.subject }}\n\nThis ticket has exceeded its response SLA.\nPlease review and take action immediately.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        -32
+      ],
+      "id": "0d72a86b-00de-4800-9ad0-8f58c462300b",
+      "name": "Send SLA Breach Alert Account support1",
+      "webhookId": "f6fa6fe6-2020-47f5-b834-eef69e740a4a",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQ9QKN99R",
+          "mode": "list",
+          "cachedResultName": "billing-support"
+        },
+        "text": "=🚨 SLA BREACH ALERT\n\nTicket ID: {{ $json.ticket_id }}\nCustomer: {{ $json.customer_name }}\nPriority: {{ $json.priority }}\nDepartment: {{ $json.department }}\nTicket Age: {{ $json.ticket_age_hours }} hours\n\nSubject: {{ $json.subject }}\n\nThis ticket has exceeded its response SLA.\nPlease review and take action immediately.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        -224
+      ],
+      "id": "eb37260b-229c-43fd-b895-971d00651519",
+      "name": "Send SLA Breach Alert Billing support",
+      "webhookId": "b4a20cac-e180-4762-aa1e-cafab3318e97",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQHU0FPC1",
+          "mode": "list",
+          "cachedResultName": "refunds-support"
+        },
+        "text": "=🚨 SLA BREACH ALERT\n\nTicket ID: {{ $json.ticket_id }}\nCustomer: {{ $json.customer_name }}\nPriority: {{ $json.priority }}\nDepartment: {{ $json.department }}\nTicket Age: {{ $json.ticket_age_hours }} hours\n\nSubject: {{ $json.subject }}\n\nThis ticket has exceeded its response SLA.\nPlease review and take action immediately.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        160
+      ],
+      "id": "707fa30a-ec8d-46f2-adf6-ae5e13f4f41a",
+      "name": "Send SLA Breach Alert Refund Support",
+      "webhookId": "e5577435-906c-4783-80e5-1789783755ad",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQKP0J4VA",
+          "mode": "list",
+          "cachedResultName": "general-support"
+        },
+        "text": "=🚨 SLA BREACH ALERT\n\nTicket ID: {{ $json.ticket_id }}\nCustomer: {{ $json.customer_name }}\nPriority: {{ $json.priority }}\nDepartment: {{ $json.department }}\nTicket Age: {{ $json.ticket_age_hours }} hours\n\nSubject: {{ $json.subject }}\n\nThis ticket has exceeded its response SLA.\nPlease review and take action immediately.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        352
+      ],
+      "id": "bc64208d-15b8-4138-899a-0a5f174a8b81",
+      "name": "Send SLA Breach Alert General support",
+      "webhookId": "deb76b89-cf47-4d8b-8b7b-2daa38fd7b9e",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        560,
+        208
+      ],
+      "id": "c4e03e52-3c1c-4ed0-b33e-a3e92e5c1cd3",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Calculate Ticket Age').item.json.ticket_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reminder_status": "SENT",
+            "last_reminder_at": "={{ new Date().toISOString() }}",
+            "reminder_count": "={{ Number($('Calculate Ticket Age').item.json.reminder_count || 0) + 1 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "normalized_phone",
+              "displayName": "normalized_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_category",
+              "displayName": "ticket_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_resolution",
+              "displayName": "suggested_resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "analysis_summary",
+              "displayName": "analysis_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reminder_status",
+              "displayName": "reminder_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_reminder_at",
+              "displayName": "last_reminder_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        -128
+      ],
+      "id": "e150f589-ef4c-489c-a79b-21f761f25c0d",
+      "name": "Update SLA Reminder Tracking"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQ3DDQ4MV",
+          "mode": "list",
+          "cachedResultName": "critical-ticket-escalations"
+        },
+        "text": "=🚨 CRITICAL TICKET ESCALATION  Ticket ID: {{ $json.ticket_id }} Customer: {{ $json.customer_name }} Priority: {{ $json.priority }} Department: {{ $json.department }}  Subject: {{ $json.subject }}  Ticket Age: {{ $json.ticket_age_hours }} hours  This CRITICAL ticket has breached its 1-hour SLA.  Immediate management attention is required.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        -608
+      ],
+      "id": "3db50ef7-941e-4cd3-84b1-17d62c3ca449",
+      "name": "Notify Critical Escalation",
+      "webhookId": "9b48b353-4d04-4099-b3a9-c144d8d02bf0",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "283fbe91-6e07-4e3e-9783-9a741c169c8c",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "CRITICAL",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        -608
+      ],
+      "id": "4e5c1360-9ffa-43a5-9cdb-d714bd8c2cc3",
+      "name": "Check Critical Priority"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Calculate Ticket Age').item.json.ticket_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "escalation_status": "ESCALATED",
+            "last_escalated_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "normalized_phone",
+              "displayName": "normalized_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_category",
+              "displayName": "ticket_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_resolution",
+              "displayName": "suggested_resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "analysis_summary",
+              "displayName": "analysis_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reminder_status",
+              "displayName": "reminder_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "last_reminder_at",
+              "displayName": "last_reminder_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "escalation_status",
+              "displayName": "escalation_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_escalated_at",
+              "displayName": "last_escalated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        -608
+      ],
+      "id": "a966ad84-cff5-4878-aec5-007b290d08fd",
+      "name": "Update Critical Escalation Tracking"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Open Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Open Tickets": {
+      "main": [
+        [
+          {
+            "node": "Calculate Ticket Age",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Ticket Age": {
+      "main": [
+        [
+          {
+            "node": "Check SLA Breach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check SLA Breach": {
+      "main": [
+        [
+          {
+            "node": "Route SLA Alerts by Department",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Critical Priority",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route SLA Alerts by Department": {
+      "main": [
+        [
+          {
+            "node": "Send SLA Breach Alert Technical  support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send SLA Breach Alert Billing support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send SLA Breach Alert Account support1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send SLA Breach Alert Refund Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send SLA Breach Alert General support",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SLA Breach Alert Account support1": {
+      "main": [
+        [
+          {
+            "node": "Update SLA Reminder Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SLA Breach Alert Technical  support": {
+      "main": [
+        [
+          {
+            "node": "Update SLA Reminder Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SLA Breach Alert Billing support": {
+      "main": [
+        [
+          {
+            "node": "Update SLA Reminder Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SLA Breach Alert Refund Support": {
+      "main": [
+        [
+          {
+            "node": "Update SLA Reminder Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SLA Breach Alert General support": {
+      "main": [
+        [
+          {
+            "node": "Update SLA Reminder Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Critical Escalation": {
+      "main": [
+        [
+          {
+            "node": "Update Critical Escalation Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Critical Priority": {
+      "main": [
+        [
+          {
+            "node": "Notify Critical Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f7df36d6-6ad8-401d-a81d-a3e76708ad49",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1d62ec34a60ef2f8674a418cb5e39b75a10654628948b00f52c37920d220feb"
+  },
+  "nodeGroups": [],
+  "id": "mfpzJhDVIej7k2jy",
+  "tags": []
+}

@@ -1,0 +1,567 @@
+{
+  "name": "Ticket Resolution Management",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f427f953-ba37-47ab-afbf-5921b2326f51",
+              "leftValue": "={{\n  !!String($json.ticket_id|| '').trim() &&\n  ['RESOLVED', 'CLOSED'].includes(\n    String($json.resolution_status || '').trim().toUpperCase()\n  ) &&\n  !!String($json.resolution_notes|| '').trim() &&\n  !!String($json.resolved_by || '').trim()\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        64
+      ],
+      "id": "48074071-4aad-4a0e-b028-cc2d29b00f21",
+      "name": "Validate Resolution Request"
+    },
+    {
+      "parameters": {
+        "operation": "rowExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        64
+      ],
+      "id": "aedd50a7-0a05-4d10-8ed3-b70cee42ecc3",
+      "name": "Check Ticket Exists",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        -128
+      ],
+      "id": "8ef1656e-1517-4c0f-9563-63b9fda6fdda",
+      "name": "Check Ticket Does Not Exist"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "resolution_notes": "={{ $json.resolution_notes }}",
+            "resolved_by": "={{ $json.resolved_by }}",
+            "ticket_status": "={{ $json.resolution_status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "normalized_phone",
+              "displayName": "normalized_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_category",
+              "displayName": "ticket_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_resolution",
+              "displayName": "suggested_resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "analysis_summary",
+              "displayName": "analysis_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reminder_status",
+              "displayName": "reminder_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "last_reminder_at",
+              "displayName": "last_reminder_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "escalation_status",
+              "displayName": "escalation_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "last_escalated_at",
+              "displayName": "last_escalated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "resolution_notes",
+              "displayName": "resolution_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "resolved_by",
+              "displayName": "resolved_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "resolved_at",
+              "displayName": "resolved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        64
+      ],
+      "id": "e362b698-838a-44cf-93ba-ae94fde2b71c",
+      "name": "Update Ticket Resolution"
+    },
+    {
+      "parameters": {
+        "jsCode": "const requests = $input.all().flatMap(item => {\n  const payload = item.json.body ?? item.json;\n\n  return Array.isArray(payload)\n    ? payload\n    : [payload];\n});\n\nreturn requests.map(request => ({\n  json: request\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        64
+      ],
+      "id": "63404e2a-a0a1-4aac-beaf-03b3317e54ef",
+      "name": "Normalize Resolution Requests"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CRK78FHPX",
+          "mode": "list",
+          "cachedResultName": "invalid-tickets"
+        },
+        "text": "=⚠️ UNKNOWN TICKET ID\n\nA resolution request was received for a ticket that does not exist.\n\nTicket ID: {{ $json.ticket_id }}\nRequested Status: {{ $json.resolution_status }}\nResolved By: {{ $json.resolved_by }}\n\nAction Required: Verify the ticket ID before processing this resolution request.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1120,
+        -128
+      ],
+      "id": "d7847169-df8b-4fd9-a038-f95d8d2457db",
+      "name": "Notify Unknown Ticket",
+      "webhookId": "55fe730e-e46d-4bfb-953e-50a781720cf8",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CRK78FHPX",
+          "mode": "list",
+          "cachedResultName": "invalid-tickets"
+        },
+        "text": "=🚫 INVALID TICKET RESOLUTION REQUEST  A resolution request failed validation.  Ticket ID: {{ $json.ticket_id || 'Missing' }} Requested Status: {{ $json.resolution_status || 'Missing' }} Resolution Notes: {{ $json.resolution_notes || 'Missing' }} Resolved By: {{ $json.resolved_by || 'Missing' }}  Action Required: Correct the request before submitting it again.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        896,
+        256
+      ],
+      "id": "cdef1ae6-9c66-4c28-8697-c01d1c488bb1",
+      "name": "Notify Invalid Resolution Request",
+      "webhookId": "f174db5b-8b17-4ecb-9144-98a20118045a",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "2fcded8a-f1eb-4b5d-a44e-af2953310696",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        64
+      ],
+      "id": "ade31bc0-5ecf-4e9e-b40b-7e51875bc353",
+      "name": "Receive Ticket Resolution",
+      "webhookId": "2fcded8a-f1eb-4b5d-a44e-af2953310696"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": true,\n  \"message\": \"Ticket resolution requests received successfully.\",\n  \"status\": \"PROCESSING\",\n  \"note\": \"Requests are being validated and processed.\"\n}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        64
+      ],
+      "id": "0d429dab-dbe3-4878-9115-6a6a5a75aa10",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Validate Resolution Request": {
+      "main": [
+        [
+          {
+            "node": "Check Ticket Exists",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Ticket Does Not Exist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Invalid Resolution Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Ticket Exists": {
+      "main": [
+        [
+          {
+            "node": "Update Ticket Resolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Resolution Requests": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Ticket Does Not Exist": {
+      "main": [
+        [
+          {
+            "node": "Notify Unknown Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Ticket Resolution": {
+      "main": [
+        [
+          {
+            "node": "Normalize Resolution Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Resolution Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d60284d7-5413-4101-9cd8-a15964024333",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1d62ec34a60ef2f8674a418cb5e39b75a10654628948b00f52c37920d220feb"
+  },
+  "nodeGroups": [],
+  "id": "iXMzxzYAgCSMAMIy",
+  "tags": []
+}

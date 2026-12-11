@@ -1,0 +1,1295 @@
+{
+  "name": "AI Customer Support & Intelligent Ticket Routing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fb7fb321-219f-41f4-86bd-084a8aef752f",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -496,
+        -160
+      ],
+      "id": "3be12946-8e7b-4e6f-b949-6ec6fa24b6e5",
+      "name": "Webhook",
+      "webhookId": "fb7fb321-219f-41f4-86bd-084a8aef752f"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ticket = $json.body ?? $json;\n\nconst errors = [];\n\nconst requiredFields = [\n  \"ticket_id\",\n  \"customer_name\",\n  \"customer_email\",\n  \"subject\",\n  \"description\",\n  \"source\",\n  \"customer_type\"\n];\n\n// Check required fields\nfor (const field of requiredFields) {\n  if (\n    ticket[field] === undefined ||\n    ticket[field] === null ||\n    String(ticket[field]).trim() === \"\"\n  ) {\n    errors.push(`${field} is required`);\n  }\n}\n\n// Validate email\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nif (\n  ticket.customer_email &&\n  !emailRegex.test(ticket.customer_email)\n) {\n  errors.push(\"Invalid email address\");\n}\n\n// Validate phone\nconst normalizedPhone = String(ticket.customer_phone || \"\")\n  .replace(/\\D/g, \"\");\n\nif (normalizedPhone.length < 10 || normalizedPhone.length > 15) {\n  errors.push(\"Invalid phone number\");\n}\n\n// Validate contact consent\nif (typeof ticket.consent_to_contact !== \"boolean\") {\n  errors.push(\"Contact consent must be true or false\");\n}\n\nreturn {\n  json: {\n    ...ticket,\n    normalized_phone: normalizedPhone,\n    is_valid: errors.length === 0,\n    validation_status: errors.length === 0 ? \"VALID\" : \"INVALID\",\n    validation_errors: errors,\n    validated_at: new Date().toISOString()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        -160
+      ],
+      "id": "ae4a08da-33da-4a98-b232-eba634d826db",
+      "name": "Validate Ticket Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a046c187-3ad7-4e2c-b208-60087be24775",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -48,
+        -160
+      ],
+      "id": "3153e236-fd22-4701-a993-e664664c9b6c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ticket = $json;\n\nconst normalizedEmail = String(ticket.customer_email || \"\")\n  .trim()\n  .toLowerCase();\n\nconst normalizedPhone = String(ticket.customer_phone || \"\")\n  .replace(/\\D/g, \"\");\n\nconst normalizedName = String(ticket.customer_name || \"\")\n  .trim()\n  .replace(/\\s+/g, \" \");\n\nconst normalizedSubject = String(ticket.subject || \"\")\n  .trim();\n\nconst normalizedDescription = String(ticket.description || \"\")\n  .trim();\n\nreturn {\n  json: {\n    ...ticket,\n\n    customer_name: normalizedName,\n    customer_email: normalizedEmail,\n    normalized_email: normalizedEmail,\n    normalized_phone: normalizedPhone,\n    normalized_name: normalizedName.toLowerCase(),\n\n    subject: normalizedSubject,\n    description: normalizedDescription,\n\n    customer_identity: normalizedEmail || normalizedPhone\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        -256
+      ],
+      "id": "218aafd5-3ad8-4619-81df-bcbaaa887fe0",
+      "name": "Normalize Customer Data"
+    },
+    {
+      "parameters": {
+        "operation": "rowExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        400,
+        -400
+      ],
+      "id": "66e67fdf-3e56-4bce-9a26-a31b5707334d",
+      "name": "Check Duplicate Ticket",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        400,
+        -112
+      ],
+      "id": "d07e6793-eec2-4dcb-ac8b-2763a56c8a1a",
+      "name": "Check Duplicate Ticket Exist"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "customer_email": "={{ $json.customer_email }}",
+            "normalized_phone": "={{ $json.normalized_phone }}",
+            "subject": "={{ $json.subject }}",
+            "category": "={{ $json.category }}",
+            "created_at": "={{ $json.created_at }}",
+            "priority": "UNCLASSIFIED",
+            "department": "UNASSIGNED",
+            "ticket_status": "OPEN"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "normalized_phone",
+              "displayName": "normalized_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        -112
+      ],
+      "id": "a0855c58-9eb2-4d4b-a042-43870d24423b",
+      "name": "Insert New Ticket"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert customer support ticket analyst.\n\nAnalyze the following customer support ticket carefully.\n\nCUSTOMER DETAILS:\nName: {{ $json.customer_name }}\nEmail: {{ $json.customer_email }}\nCustomer Type: {{ $json.customer_type }}\nTICKET DETAILS:\nTicket ID: {{ $json.ticket_id }}\nSubject: {{ $json.subject }}\nDescription:{{ $json.description }}\nCustomer Category: {{ $json.category }}\nSource: {{ $json.source }}\n\nYOUR TASK:\n\n1. Identify the actual category of the ticket.\n2. Assign a priority based on urgency and business impact.\n3. Analyze the customer's sentiment.\n4. Determine the customer's urgency.\n5. Identify the responsible support department.\n6. Suggest a practical resolution.\n7. Provide a concise analysis summary.\n\nCLASSIFICATION RULES:\n\nPriority:\n- CRITICAL: Service outage, security breach, financial loss, or severe business impact.\n- HIGH: Major functionality failure, urgent unresolved issue, or serious customer dissatisfaction.\n- MEDIUM: Normal technical problems, billing questions, or service difficulties.\n- LOW: General enquiries, minor requests, and non-urgent questions.\n\nSentiment:\n- POSITIVE\n- NEUTRAL\n- NEGATIVE\n- ANGRY\n\nUrgency:\n- IMMEDIATE\n- HIGH\n- NORMAL\n- LOW\n\nDepartment:\n- TECHNICAL_SUPPORT\n- BILLING\n- ACCOUNT_SUPPORT\n- REFUNDS\n- GENERAL_SUPPORT\n\nBe objective. Do not invent facts that are not present in the ticket.\n\nReturn the analysis using the required structured output format.",
+        "hasOutputParser": true,
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 10000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1072,
+        -176
+      ],
+      "id": "ff17c705-1ac8-4f18-889e-0040e85e6dcc",
+      "name": "AI Ticket Analysis",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ticket_category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"ACCOUNT_ACCESS\",\n        \"TECHNICAL_ISSUE\",\n        \"BILLING\",\n        \"REFUND\",\n        \"GENERAL_INQUIRY\",\n        \"SERVICE_COMPLAINT\",\n        \"OTHER\"\n      ]\n    },\n    \"priority\": {\n      \"type\": \"string\",\n      \"enum\": [\"CRITICAL\", \"HIGH\", \"MEDIUM\", \"LOW\"]\n    },\n    \"sentiment\": {\n      \"type\": \"string\",\n      \"enum\": [\"POSITIVE\", \"NEUTRAL\", \"NEGATIVE\", \"ANGRY\"]\n    },\n    \"urgency\": {\n      \"type\": \"string\",\n      \"enum\": [\"IMMEDIATE\", \"HIGH\", \"NORMAL\", \"LOW\"]\n    },\n    \"department\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"TECHNICAL_SUPPORT\",\n        \"BILLING\",\n        \"ACCOUNT_SUPPORT\",\n        \"REFUNDS\",\n        \"GENERAL_SUPPORT\"\n      ]\n    },\n    \"suggested_resolution\": {\n      \"type\": \"string\"\n    },\n    \"analysis_summary\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"ticket_category\",\n    \"priority\",\n    \"sentiment\",\n    \"urgency\",\n    \"department\",\n    \"suggested_resolution\",\n    \"analysis_summary\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1216,
+        48
+      ],
+      "id": "cbc99299-a9bf-4470-8a76-134cff81e46a",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1088,
+        48
+      ],
+      "id": "f498e783-e326-40c1-917b-3bd70b16b8d6",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "h8xwinR5KcyASXYL",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        848,
+        -176
+      ],
+      "id": "3d8dd498-f90a-4c94-b27b-0f0d94674b38",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "g9QfDWa6O2jECxLv",
+          "mode": "list",
+          "cachedResultName": "customer_support_tickets",
+          "cachedResultUrl": "/projects/N4fpRrd43KyqNf3w/datatables/g9QfDWa6O2jECxLv"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Merge').item.json.ticket_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "priority": "={{ $json.output.priority }}",
+            "department": "={{ $json.output.department }}",
+            "ticket_category": "={{ $json.output.ticket_category }}",
+            "sentiment": "={{ $json.output.sentiment }}",
+            "urgency": "={{ $json.output.urgency }}",
+            "suggested_resolution": "={{ $json.output.suggested_resolution }}",
+            "analysis_summary": "={{ $json.output.analysis_summary }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "normalized_phone",
+              "displayName": "normalized_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ticket_category",
+              "displayName": "ticket_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_resolution",
+              "displayName": "suggested_resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "analysis_summary",
+              "displayName": "analysis_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1424,
+        -176
+      ],
+      "id": "53f1f1f0-61f4-41a5-b336-b842d519ddf9",
+      "name": "Update Ticket with AI Analysis"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "TECHNICAL_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7c77ae92-faa7-4087-b7cb-8aa5d44193f8"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "TECHNICAL_SUPPORT\t"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "5d12dd55-f8d9-444c-9bff-c5ba9f86993d",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "BILLING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BILLING"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2e20ea8e-7c4b-4ae5-a903-470f6f7a0a9a",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "ACCOUNT_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ACCOUNT_SUPPORT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1de62e21-c164-443e-8c2c-55d94a37e52a",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "REFUNDS",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REFUNDS"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "7b72319c-ca8a-4d2e-ae54-7af340a8cd06",
+                    "leftValue": "=\t{{ $json.department }}",
+                    "rightValue": "GENERAL_SUPPORT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "GENERAL_SUPPORT"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1648,
+        -112
+      ],
+      "id": "0c1c8238-399f-4af0-9965-32a0e9cc80a4",
+      "name": "Route Tickets by Department"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQFRW3CRY",
+          "mode": "list",
+          "cachedResultName": "account-support"
+        },
+        "text": "=🚨 NEW CUSTOMER SUPPORT TICKET  Ticket ID: {{ $json.ticket_id }} Customer: {{ $json.customer_name }} Email: {{ $json.customer_email }}  Subject: {{ $json.subject }}  Priority: {{ $json.priority }} Sentiment: {{ $json.sentiment }} Urgency: {{ $json.urgency }}  Category: {{ $json.ticket_category }} Department: {{ $json.department }}  AI Analysis: {{ $json.analysis_summary }}  Suggested Resolution: {{ $json.suggested_resolution }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        -64
+      ],
+      "id": "ad903333-0fa4-449c-ac24-b376b6cf3bda",
+      "name": "Notify Account Support",
+      "webhookId": "2966645b-6626-47e2-8d24-2bf6554bffc0",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQE2VM694",
+          "mode": "list",
+          "cachedResultName": "technical-support"
+        },
+        "text": "New issue , check and resolve",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        -448
+      ],
+      "id": "8a1a0bb0-7460-458b-a2b3-f92d58d04335",
+      "name": "Notify Technical Support",
+      "webhookId": "c001b718-f99e-4b99-a9b1-a99e46b742fd",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQ9QKN99R",
+          "mode": "list",
+          "cachedResultName": "billing-support"
+        },
+        "text": "New issue, check and resolve",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        -256
+      ],
+      "id": "6bdde8ac-7094-44fe-b72e-a018995347a0",
+      "name": "Notify Billing Support",
+      "webhookId": "96167f9e-3440-4504-91fc-ba018e67431b",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQHU0FPC1",
+          "mode": "list",
+          "cachedResultName": "refunds-support"
+        },
+        "text": "New issue, check and resolve",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        128
+      ],
+      "id": "5e9b337f-8d60-4c72-a4f3-b7def8b01400",
+      "name": "Notify Refund Support",
+      "webhookId": "0f483b5b-3a18-4dc4-9132-3db0b9e81259",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQKP0J4VA",
+          "mode": "list",
+          "cachedResultName": "general-support"
+        },
+        "text": "New issue, check and resolve",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1872,
+        320
+      ],
+      "id": "7dae9cab-2751-477e-9c7e-6c5566a48659",
+      "name": "Notify General Support",
+      "webhookId": "1d58f7a1-a065-4ea2-b2d3-5316c889ab49",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQL2R25B6",
+          "mode": "list",
+          "cachedResultName": "invalid-user-info-ticket"
+        },
+        "text": "Invalid user info, check manually.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        176,
+        -64
+      ],
+      "id": "fb3ea4be-4d7d-446c-a7ee-f94872feaf9a",
+      "name": "Send a message",
+      "webhookId": "4af2eb7e-6127-40de-a3a0-5feb567c4da6",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "MzWNLtpSAvDXH7Cr",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hema.talari08@gmail.com",
+        "toEmail": "hema.talari08@gmail.com",
+        "subject": "={{ 'Support Ticket Received - ' + $json.ticket_id }}",
+        "html": "=<h2>We received your support request!</h2>\n\n<p>Hello {{ $json.customer_name }},</p>\n\n<p>Thank you for contacting our support team.</p>\n\n<p>Your support ticket has been successfully registered.</p>\n\n<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\">\n  <tr>\n    <td><strong>Ticket ID</strong></td>\n    <td>{{ $json.ticket_id }}</td>\n  </tr>\n  <tr>\n    <td><strong>Subject</strong></td>\n    <td>{{ $json.subject }}</td>\n  </tr>\n  <tr>\n    <td><strong>Priority</strong></td>\n    <td>{{ $json.priority }}</td>\n  </tr>\n  <tr>\n    <td><strong>Status</strong></td>\n    <td>{{ $json.ticket_status }}</td>\n  </tr>\n</table>\n\n<p>Our support team will review your request and get back to you.</p>\n\n<p>Thank you,<br>\nCustomer Support Team</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1648,
+        -304
+      ],
+      "id": "75a8aa46-38df-44fb-b56b-f9cc28acd5bc",
+      "name": "Send an Email",
+      "webhookId": "95bfceb7-85cd-4949-9ee8-b06d73a21376",
+      "credentials": {
+        "smtp": {
+          "id": "H4aWIXprfIoYAtpo",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "AI Ticket Analysis": [
+      {
+        "json": {
+          "output": {
+            "ticket_category": "ACCOUNT_ACCESS",
+            "priority": "HIGH",
+            "sentiment": "NEGATIVE",
+            "urgency": "HIGH",
+            "department": "ACCOUNT_SUPPORT",
+            "suggested_resolution": "Guide the customer to use the 'Forgot Password' feature to reset their password, verify that caps lock is off, and ensure the correct account email is used. If the issue persists, escalate to technical support for further investigation.",
+            "analysis_summary": "Customer Priya Sharma reports being unable to log in after two hours of attempts, receiving an invalid password error despite having the correct password. The issue is an account access problem causing frustration and blocking application use. Priority is HIGH due to unresolved functionality failure and serious customer dissatisfaction. Urgency is HIGH as the customer has spent significant time trying to gain access. Recommended resolution involves password reset via the account recovery flow."
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "output": {
+            "ticket_category": "TECHNICAL_ISSUE",
+            "priority": "HIGH",
+            "sentiment": "NEGATIVE",
+            "urgency": "HIGH",
+            "department": "TECHNICAL_SUPPORT",
+            "suggested_resolution": "Investigate the document upload crash by checking application logs and attempting to reproduce the issue. Provide a workaround if available, or escalate to development team for a fix. Follow up with customer once resolved.",
+            "analysis_summary": "Customer reports application crashes during document upload, preventing work completion. Despite ticket subject mentioning double billing, the actual issue is a critical technical failure in core functionality. Customer is frustrated after multiple attempts. Requires immediate technical investigation and resolution."
+          }
+        },
+        "pairedItem": {
+          "item": 1
+        }
+      },
+      {
+        "json": {
+          "output": {
+            "ticket_category": "BILLING",
+            "priority": "HIGH",
+            "sentiment": "NEGATIVE",
+            "urgency": "HIGH",
+            "department": "BILLING",
+            "suggested_resolution": "Investigate the duplicate charge by checking payment gateway logs and subscription records. Reverse the duplicate transaction and issue a refund for the extra charge. Confirm with the customer once corrected and ensure no recurring duplicate billing.",
+            "analysis_summary": "Existing customer Sneha Kumar reports being charged twice for a monthly subscription purchase via mobile app. Requests investigation and correction of duplicate payment. This is a billing error causing financial loss to the customer, requiring urgent attention to reverse the extra charge and maintain trust."
+          }
+        },
+        "pairedItem": {
+          "item": 2
+        }
+      }
+    ],
+    "Merge": [
+      {
+        "json": {
+          "ticket_id": "TKT-1002",
+          "customer_name": "Priya Sharma",
+          "customer_email": "priya@example.com",
+          "customer_phone": "9876543210",
+          "subject": "Application keeps crashing",
+          "description": "I have been trying to log in for the last two hours. The system keeps showing an invalid password error even though my password is correct.",
+          "category": "Technical Issue",
+          "source": "Website",
+          "customer_type": "Existing",
+          "created_at": "2026-12-08T08:00:00Z",
+          "attachment_url": "",
+          "order_id": "",
+          "consent_to_contact": true,
+          "normalized_phone": "9876543211",
+          "is_valid": true,
+          "validation_status": "VALID",
+          "validation_errors": [],
+          "validated_at": "2026-12-08T08:11:36.840Z",
+          "normalized_email": "rahul@example.com",
+          "normalized_name": "rahul sharma",
+          "customer_identity": "rahul@example.com",
+          "priority": "UNCLASSIFIED",
+          "department": "UNASSIGNED",
+          "ticket_status": "OPEN",
+          "ticket_category": null,
+          "sentiment": null,
+          "urgency": null,
+          "suggested_resolution": null,
+          "analysis_summary": null,
+          "id": 2,
+          "createdAt": "2026-12-08T08:11:37.132Z",
+          "updatedAt": "2026-12-08T08:11:37.132Z"
+        },
+        "binary": {},
+        "pairedItem": [
+          {
+            "item": 0
+          },
+          {
+            "item": 0,
+            "input": 1
+          },
+          {
+            "item": 0,
+            "input": 1
+          }
+        ]
+      },
+      {
+        "json": {
+          "ticket_id": "TKT-1003",
+          "customer_name": "Arjun Reddy",
+          "customer_email": "arjun@example.com",
+          "customer_phone": "9876543211",
+          "subject": "Charged twice for monthly subscription",
+          "description": "The application crashes every time I try to upload a document. I have tried multiple times, but the issue continues. I cannot complete my work.",
+          "category": "Billing",
+          "source": "Website",
+          "customer_type": "Existing",
+          "created_at": "2026-12-08T08:15:00Z",
+          "attachment_url": "",
+          "order_id": "",
+          "consent_to_contact": true,
+          "normalized_phone": "9876543212",
+          "is_valid": true,
+          "validation_status": "VALID",
+          "validation_errors": [],
+          "validated_at": "2026-12-08T08:11:36.845Z",
+          "normalized_email": "priya@example.com",
+          "normalized_name": "priya sharma",
+          "customer_identity": "priya@example.com",
+          "priority": "UNCLASSIFIED",
+          "department": "UNASSIGNED",
+          "ticket_status": "OPEN",
+          "ticket_category": null,
+          "sentiment": null,
+          "urgency": null,
+          "suggested_resolution": null,
+          "analysis_summary": null,
+          "id": 3,
+          "createdAt": "2026-12-08T08:11:37.134Z",
+          "updatedAt": "2026-12-08T08:11:37.134Z"
+        },
+        "binary": {},
+        "pairedItem": [
+          {
+            "item": 1
+          },
+          {
+            "item": 1,
+            "input": 1
+          },
+          {
+            "item": 1,
+            "input": 1
+          }
+        ]
+      },
+      {
+        "json": {
+          "ticket_id": "TKT-1004",
+          "customer_name": "Sneha Kumar",
+          "customer_email": "sneha@example.com",
+          "customer_phone": "9876543212",
+          "subject": "Request for refund",
+          "description": "I purchased the monthly subscription, but my bank account was charged twice for the same transaction. Please investigate the duplicate payment and correct my bill.",
+          "category": "Refund",
+          "source": "Mobile App",
+          "customer_type": "Existing",
+          "created_at": "2026-12-08T08:30:00Z",
+          "attachment_url": "",
+          "order_id": "ORD-2001",
+          "consent_to_contact": true,
+          "normalized_phone": "9876543213",
+          "is_valid": true,
+          "validation_status": "VALID",
+          "validation_errors": [],
+          "validated_at": "2026-12-08T08:11:36.848Z",
+          "normalized_email": "arjun@example.com",
+          "normalized_name": "arjun reddy",
+          "customer_identity": "arjun@example.com",
+          "priority": "UNCLASSIFIED",
+          "department": "UNASSIGNED",
+          "ticket_status": "OPEN",
+          "ticket_category": null,
+          "sentiment": null,
+          "urgency": null,
+          "suggested_resolution": null,
+          "analysis_summary": null,
+          "id": 4,
+          "createdAt": "2026-12-08T08:11:37.136Z",
+          "updatedAt": "2026-12-08T08:11:37.136Z"
+        },
+        "binary": {},
+        "pairedItem": [
+          {
+            "item": 2
+          },
+          {
+            "item": 2,
+            "input": 1
+          },
+          {
+            "item": 2,
+            "input": 1
+          }
+        ]
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Ticket Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Ticket Data": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Normalize Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Ticket",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Duplicate Ticket Exist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Ticket Exist": {
+      "main": [
+        [
+          {
+            "node": "Insert New Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert New Ticket": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Ticket Analysis",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Ticket Analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Ticket Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Ticket Analysis": {
+      "main": [
+        [
+          {
+            "node": "Update Ticket with AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Ticket with AI Analysis": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route Tickets by Department",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Tickets by Department": {
+      "main": [
+        [
+          {
+            "node": "Notify Technical Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Billing Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Account Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Refund Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify General Support",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Technical Support": {
+      "main": [
+        []
+      ]
+    },
+    "Send an Email": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6af71511-8a58-41a3-9181-426a4305496d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1d62ec34a60ef2f8674a418cb5e39b75a10654628948b00f52c37920d220feb"
+  },
+  "nodeGroups": [],
+  "id": "xpkuzv7PIqywlPOR",
+  "tags": []
+}
