@@ -364,19 +364,19 @@ By combining AI-based ticket analysis, JavaScript, REST APIs, database operation
 
 #### Workflow Screenshots
 
-![Ai Ticket Resolution](Execution Evidence/Screenshot 2026-12-11 200052.png)
+![Ai Ticket Resolution](<Execution Evidence/Screenshot 2026-12-11 200052.png>)
 
-![Department Routing](Execution Evidence/Screenshot 2026-12-11 200128.png)
+![Department Routing](<Execution Evidence/Screenshot 2026-12-11 200128.png>)
 
-![Ticket Routing Workflow](Execution Evidence/Screenshot 2026-12-11 200203.png)
+![Ticket Routing Workflow](<Execution Evidence/Screenshot 2026-12-11 200203.png>)
 
 #### Workflow Screenshots
 
-![Workflow Execution](Execution Evidence/Screenshot 2026-12-11 200236.png)
+![Workflow Execution](<Execution Evidence/Screenshot 2026-12-11 200236.png>)
 
-![Workflow Execution](Execution Evidence/Screenshot 2026-12-11 200300.png)
+![Workflow Execution](<Execution Evidence/Screenshot 2026-12-11 200300.png>)
 
-![Workflow Execution](Execution Evidence/Screenshot 2026-12-11 200330.png)
+![Workflow Execution](<Execution Evidence/Screenshot 2026-12-11 200330.png>)
 
 
 
